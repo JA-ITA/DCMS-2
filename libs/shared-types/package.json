@@ -1,0 +1,14 @@
+{
+  "name": "@dcms/shared-types",
+  "version": "0.1.0",
+  "description": "Shared types for DCMS",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "watch": "tsc -w"
+  },
+  "devDependencies": {
+    "typescript": "^5.1.3"
+  }
+}

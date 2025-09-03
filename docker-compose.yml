@@ -1,0 +1,128 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15
+    container_name: dcms-postgres
+    environment:
+      POSTGRES_USER: dcms_user
+      POSTGRES_PASSWORD: dcms_password
+      POSTGRES_DB: dcms_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./seed.sql:/docker-entrypoint-initdb.d/seed.sql
+    networks:
+      - dcms-network
+
+  # Redis for caching
+  redis:
+    image: redis:alpine
+    container_name: dcms-redis
+    ports:
+      - "6379:6379"
+    networks:
+      - dcms-network
+
+  # MinIO for file storage (S3 compatible)
+  minio:
+    image: minio/minio
+    container_name: dcms-minio
+    environment:
+      MINIO_ROOT_USER: minio_user
+      MINIO_ROOT_PASSWORD: minio_password
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+    command: server /data --console-address ":9001"
+    networks:
+      - dcms-network
+
+  # Backend API (NestJS)
+  api:
+    build:
+      context: .
+      dockerfile: ./apps/api/Dockerfile
+    container_name: dcms-api
+    depends_on:
+      - postgres
+      - redis
+      - minio
+    environment:
+      - NODE_ENV=development
+      - DATABASE_URL=postgresql://dcms_user:dcms_password@postgres:5432/dcms_db
+      - REDIS_URL=redis://redis:6379
+      - MINIO_ENDPOINT=minio
+      - MINIO_PORT=9000
+      - MINIO_ACCESS_KEY=minio_user
+      - MINIO_SECRET_KEY=minio_password
+      - JWT_SECRET=your_jwt_secret_key
+      - JWT_EXPIRATION=1d
+    ports:
+      - "3100:3100"
+    networks:
+      - dcms-network
+
+  # Client Portal (React)
+  client:
+    build:
+      context: .
+      dockerfile: ./apps/client/Dockerfile
+    container_name: dcms-client
+    depends_on:
+      - api
+    ports:
+      - "3000:80"
+    networks:
+      - dcms-network
+
+  # Admin Portal (React)
+  admin:
+    build:
+      context: .
+      dockerfile: ./apps/admin/Dockerfile
+    container_name: dcms-admin
+    depends_on:
+      - api
+    ports:
+      - "3001:80"
+    networks:
+      - dcms-network
+
+  # Kiosk Portal (React)
+  kiosk:
+    build:
+      context: .
+      dockerfile: ./apps/kiosk/Dockerfile
+    container_name: dcms-kiosk
+    depends_on:
+      - api
+    ports:
+      - "3002:80"
+    networks:
+      - dcms-network
+
+  # Suspension Portal (React)
+  suspension:
+    build:
+      context: .
+      dockerfile: ./apps/suspension/Dockerfile
+    container_name: dcms-suspension
+    depends_on:
+      - api
+    ports:
+      - "3003:80"
+    networks:
+      - dcms-network
+
+networks:
+  dcms-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  minio_data:
